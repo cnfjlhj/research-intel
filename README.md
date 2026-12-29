@@ -3,186 +3,90 @@
 </p>
 
 <p align="center">
-  <a href="#快速开始"><strong>快速开始</strong></a> · <a href="docs/部署说明.md">部署说明</a> · <a href="https://github.com/cnfjlhj/research-intel/releases/tag/v0.1.0">v0.1.0</a>
+  <a href="#快速开始"><strong>快速开始</strong></a> · <a href="examples/profile/default/research_brief.md">示例研究画像</a> · <a href="docs/部署说明.md">部署说明</a> · <a href="https://github.com/cnfjlhj/research-intel/releases/tag/v0.1.0">v0.1.0</a>
 </p>
 
-每天早上醒来，Telegram 上已经躺好了 3–8 篇和你研究方向最相关的论文，每篇都有一份完整的 HTML 档案——不是摘要，是从 PDF 原文拆出来的结构化笔记，随时能回头查。
+读到第三篇讲 agent 记忆的论文，很自然会想把前两篇翻出来对照。它们分别记住了什么？换个任务以后，作者怎么证明这些记忆还管用？
 
-这就是 Research Intel 在干的事。
+Research Intel 让你过几周还能按这些问题找到当时读过的论文。它根据你的研究方向从 arXiv 筛选论文，给出阅读顺序，从 PDF 整理单篇 HTML 笔记，并把相关方法放进一棵可以持续更新的方法树。你可以在本机浏览历史记录，也可以把日报发到 Telegram。
 
 <p align="center">
-  <img src="docs/assets/readme/hero-ui.jpg" alt="Research Intel 实际运行界面" width="100%" />
+  <img src="docs/assets/readme/hero-ui.jpg" alt="Research Intel 的论文列表与阅读界面" width="100%" />
 </p>
 
----
+## 从一个具体问题开始
 
-## 为什么做这个
+比如，最近想读“智能体怎样从失败中学到下一次能用的东西”。在[研究画像](examples/profile/default/research_brief.md)里，可以这样描述自己的取舍。
 
-arXiv 每天几千篇。现有工具要么给你一个噪声很大的关键词订阅，要么给你一段 GPT 摘要——看完就扔，第二天想回头看已经找不到了。
+| 写进画像的内容 | 例子 |
+| --- | --- |
+| 当前问题 | 换到新任务后，历史失败记录还能改善决策吗？ |
+| 想优先看到 | 带执行轨迹、跨任务评测，或移除记忆后的对照实验 |
+| 可以先放一放 | 只报告总分，看不出改进来自哪里 |
+| 已读论文 | 把准备拿来比较的工作放进 `seed_papers.jsonl` |
 
-我想要的是：
+系统将候选论文分成当天精读的 `must_read` 和留待翻阅的 `watchlist`。[示例画像](examples/profile/default/)把篇数目标设为 5，范围为 3–8 篇。你可以改成适合自己阅读时间的数量。
 
-- **只给我真正相关的**。不是关键词命中就推，而是根据我在做什么研究、读过什么论文、给过什么反馈来筛。
-- **每篇论文有一份像样的档案**。研究动机、方法拆解、实验、评论都整理好，不是一次性消费品。
-- **数据在我自己手里**。推荐逻辑、阅读历史、方法脉络都是本地文件，不锁在任何平台里。
+阅读路线会标出哪些工作适合先读、后面可以比较什么。每篇精读论文有独立工作目录，保留 PDF、提取文本、HTML 和检查结果。笔记涵盖动机、建模、实验设计、主要结果与局限，有 OpenReview 资料时也会整理评审意见。
 
-## 工作流程
-
-```
-                          你的研究画像
-                    (方向 / 关键词 / 种子论文 / 反馈)
-                               │
-                               ▼
-                 ┌─────────────────────────────┐
-                 │     arXiv 搜索 + 打分筛选     │
-                 │   OpenReview 评审数据增强      │
-                 └──────────────┬──────────────┘
-                               │
-                     ┌─────────┴─────────┐
-                     ▼                   ▼
-               must-read            watchlist
-              (3-8 篇精选)         (备选池)
-                     │
-                     ▼
-          ┌─────── 每篇论文 ───────┐
-          │                        │
-          │  1. 下载 paper.pdf     │
-          │  2. 独立工作目录        │
-          │  3. Codex 生成 HTML    │
-          │  4. 浏览器校验          │
-          │                        │
-          └───────────┬────────────┘
-                      │
-           ┌──────────┼──────────┐
-           ▼          ▼          ▼
-      Telegram     Web 控制台   方法账本
-     (每日推送)   (历史回看)   (长期积累)
-```
-
-几个值得一提的设计：
-
-- **PDF 优先**。所有档案从原始 PDF 出发生成，不是拼二手摘要。
-- **一篇一隔离**。每篇论文有自己的目录、自己的 Codex 会话，互不污染。
-- **产物会落盘**。生成的 HTML 是独立文件，不依赖任何在线服务就能打开。
-- **方法账本**。读过的论文会沉淀到一棵方法树里，时间久了就是你研究方向的知识图谱。
-
-## 论文档案长什么样
-
-每篇论文不是一段话的摘要，而是一份结构化的 HTML 页面：
-
-| 板块 | 内容 |
-|------|------|
-| 研究动机 | 这篇论文要解决什么，为什么现在值得看 |
-| 数学与建模 | 核心公式、模型结构拆解 |
-| 实验设计 | 做了什么实验、对比了谁 |
-| 结果与结论 | 关键指标、主要发现 |
-| 评论 | 盲点、局限、不能轻信的地方 |
-| 审稿回复 | OpenReview 上的审稿意见和 rebuttal（如有） |
-| One More Thing | 延伸思考、和你研究的关联 |
-
-每份档案都经过 Puppeteer 浏览器校验——远程依赖能不能加载、页面结构是否完整、控制台有没有报错——不是生成完就不管了。
+浏览器检查页面渲染和资源加载。准备引用实验结果时，仍要回到论文原表，核对指标、预算和对照设置。
 
 ## 快速开始
 
-需要：Node.js 20+ / tmux / pdftotext / Chrome / [Codex CLI](https://github.com/openai/codex)
+以下按 Linux 主机和默认的 [Codex CLI](https://github.com/openai/codex) 配置说明。准备 Node.js 20+、tmux、`pdftotext`、Chrome 或 Chromium，确认当前终端里的 Codex 已能调用你选的模型。也可以在 [.env.example](.env.example) 中查看 Claude Code 的配置项。
 
 ```bash
-# 1. 克隆安装
 git clone https://github.com/cnfjlhj/research-intel.git
-cd research-intel && npm install
-
-# 2. 配置
+cd research-intel
+npm install
 cp .env.example .env
-# 编辑 .env，至少填 Web 密码。Telegram 先不急，等跑通再配。
+```
 
-# 3. 加载示例画像（先确认链路通了，再换成自己的方向）
+编辑 `.env`，替换 `RESEARCH_INTEL_WEB_PASSWORD` 和 `RESEARCH_INTEL_WEB_SESSION_SECRET` 的示例值。仅在本机查看时，设 `RESEARCH_INTEL_WEB_HOST=127.0.0.1`，保留 `RESEARCH_INTEL_PUBLIC_MODE` 为空。确认所选模型可用，Telegram 配置先留空。
+
+**只在空白环境加载示例。** `profile:example` 会写入 `work/research-intel/profile/`，可能覆盖同名文件。已有画像可以直接跳过这一步。
+
+```bash
 npm run profile:example
-
-# 4. 跑一轮试试
 npm run daily:no-telegram
 ```
 
-跑完之后 `research-intel-records/daily/` 下面会出现当天的产物。启动 Web 看结果：
+这次试跑仍会联网查论文、调用模型并写入本地数据，只跳过 Telegram 投递。先打开 `research-intel-records/daily/<日期>/brief.md` 看选了哪些论文，再读同目录的 `reading_route.md`。想用浏览器看历史记录，运行下面的命令。
 
 ```bash
 npm run web:start
-# 打开 http://127.0.0.1:3086/research-intel/
+npm run web:status
 ```
 
-确认本地没问题了，再接 Telegram 推送和 cron 定时任务：
+按默认端口打开 [Web 控制台](http://127.0.0.1:3086/research-intel/)。用完后可运行 `npm run web:stop`。
 
-```bash
-# .env 里补上 TELEGRAM_BOT_TOKEN 和 TELEGRAM_CHAT_ID
-npm run daily              # 带推送的完整流程
-npm run cron:install       # 安装每日定时任务
-```
+## 切换到自己的方向
 
-> 详细的配置说明、部署选项和环境变量文档见 [部署说明](docs/部署说明.md)。
+运行 `npm run profile:init` 交互填写，或在 Web 控制台的「编辑区」使用研究画像向导。已有画像时，也可以直接改对应文件。
 
-## 研究画像
+| 想调整什么 | 在 `work/research-intel/profile/` 里找 |
+| --- | --- |
+| 研究问题、关键词、篇数和发送时间 | `research_brief.md` |
+| 作为比较起点的已读论文 | `seed_papers.jsonl` |
+| 之前哪些推荐有用、哪些偏题 | `feedback.jsonl` |
+| 方法如何分类、哪些区别值得保留 | `method_taxonomy.json` 和 `method_tree_notes.md` |
 
-推荐结果好不好，取决于你的画像写得好不好。画像就是几个 Markdown 和 JSONL 文件：
+过几周再回看，从 `research-intel-records/knowledge/method_tree.md` 找同一类方法。想追查某天的排序依据，去当天的日报目录看 `reading_route.json` 和 `dependency_graph.json`。原始材料和单篇笔记在 `work/research-intel/daily/<日期>/papers/`。
 
-| 文件 | 作用 |
-|------|------|
-| `research_brief.md` | 你的研究方向、关键词、正负信号、每日篇数 |
-| `seed_papers.jsonl` | 锚点论文，系统用来理解"你想看什么风格的东西" |
-| `feedback.jsonl` | 你对推过的论文的反馈——喜欢、不喜欢、为什么 |
-| `method_taxonomy.json` | 方法树结构，读得越多越丰富 |
+## 可选的每日推送
 
-初始化画像有三种方式：
+在 `.env` 中填写 `TELEGRAM_BOT_TOKEN` 和 `TELEGRAM_CHAT_ID`，确认接收方后再运行以下命令。
 
-- `npm run profile:example` — 用示例画像先跑通
-- `npm run profile:init` — 终端交互式填写
-- Web 控制台 → 编辑区 → 研究画像向导
+| 命令 | 会发生什么 |
+| --- | --- |
+| `npm run daily` | 运行日报流程并尝试投递 |
+| `npm run cron:install` | 根据画像中的时区和发送时间安装定时任务 |
+| `npm run verify` | 检查投递记录，**会尝试补发**漏掉的内容 |
 
-## 仓库结构
+这是面向个人的自托管项目。检索会访问外部论文源，生成笔记时所选模型服务可能处理论文和研究上下文。请把 `.env`、`work/`、`research-intel-records/`、`logs/` 留在自己的环境中，分享前检查笔记和记录中的私人信息。
 
-```
-research-intel/
-├── scripts/research-intel/   # 主逻辑：调度、生成、推送、Web
-│   └── lib/                  # 核心模块（~25 个文件）
-├── scripts/bootstrap/        # 画像初始化
-├── examples/profile/         # 示例画像
-├── tests/                    # 测试
-├── docs/                     # 文档
-├── work/                     # 运行态数据 (gitignore)
-└── research-intel-records/   # 产出档案 (gitignore)
-```
+## 文档与开发
 
-## 常用命令
+[部署与 Docker](docs/部署说明.md) · [画像格式](docs/初始化画像说明.md) · [数据目录](docs/数据目录说明.md) · [架构说明](docs/架构说明.md) · [MIT](LICENSE)
 
-| 命令 | 干什么 |
-|------|--------|
-| `npm run daily` | 跑一轮完整流程（含 Telegram 推送） |
-| `npm run daily:no-telegram` | 只生成不推送，适合本地调试 |
-| `npm run web:start` | 启动 Web 控制台 |
-| `npm run web:stop` | 停止 Web 控制台 |
-| `npm run verify` | 检查并补发漏掉的推送 |
-| `npm run profile:init` | 交互式初始化研究画像 |
-| `npm run cron:install` | 安装每日 cron 定时任务 |
-| `npm test` | 跑测试 |
-
-## 不适合什么场景
-
-说清楚边界比吹功能更重要：
-
-- **想要团队协作**——这是给个人用的，没有多用户、没有权限管理。
-- **不想自己部署**——需要一台 Linux 机器，需要自己配 Codex CLI。没有 SaaS 版本。
-- **想覆盖所有论文源**——目前只接了 arXiv 和 OpenReview。Semantic Scholar 之类的没做。
-- **对 AI 生成内容零容忍**——档案是 Codex 基于 PDF 生成的，质量很好但不是人工撰写。
-
-## 隐私
-
-你的研究数据存储在本地。对外通信仅限三处：arXiv API（查询论文）、Codex API（生成档案内容）、Telegram API（推送通知）。除此之外没有任何数据外发。`.env`、`work/`、`research-intel-records/` 都在 `.gitignore` 里。
-
-## 文档
-
-- [部署说明](docs/部署说明.md) — 完整的环境配置和部署方式
-- [架构说明](docs/架构说明.md) — 系统设计和模块关系
-- [初始化画像说明](docs/初始化画像说明.md) — 画像文件的详细格式
-- [数据目录说明](docs/数据目录说明.md) — work/ 和 records/ 的目录结构
-
-## License
-
-MIT
+[日报入口](scripts/research-intel/daily-run.js)负责串起筛选、生成和投递。[核心模块](scripts/research-intel/lib/)包括阅读路线、模型选择和方法树。测试命令为 `npm test`。
